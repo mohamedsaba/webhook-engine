@@ -1,0 +1,40 @@
+services:
+  redis:
+    image: redis:7-alpine
+    ports: ["6379:6379"]
+    volumes: [redis_data:/data]
+    command: redis-server --appendonly yes
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    ports: ["3000:3000"]
+    environment:
+      REDIS_URL: redis://redis:6379
+      ADMIN_SECRET: ${ADMIN_SECRET}
+      PORT: 3000
+    depends_on: [redis]
+
+  worker:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    command: node dist/worker.js
+    environment:
+      REDIS_URL: redis://redis:6379
+    depends_on: [redis]
+    deploy:
+      replicas: 2
+
+  dashboard:
+    build: 
+      context: .
+      dockerfile: apps/dashboard/Dockerfile
+    ports: ["3001:3001"]
+    environment:
+      NEXT_PUBLIC_API_URL: http://api:3000
+    depends_on: [api]
+
+volumes:
+  redis_data:
